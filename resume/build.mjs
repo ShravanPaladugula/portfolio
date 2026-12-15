@@ -1,5 +1,5 @@
 /**
- * Regenerates public/resume.pdf from resume/resume.html.
+ * Regenerates site/resume.pdf from resume/resume.html.
  *
  *   node resume/build.mjs
  *
@@ -17,7 +17,7 @@ import { writeFileSync } from "node:fs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = pathToFileURL(join(here, "resume.html")).href;
-const out = join(here, "..", "public", "resume.pdf");
+const out = join(here, "..", "site", "resume.pdf");
 
 const pageCount = (buf) => {
   const m = /\/Type\s*\/Pages[\s\S]{0,160}?\/Count\s+(\d+)/.exec(
