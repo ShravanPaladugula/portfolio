@@ -37,11 +37,20 @@ The board holds 12 project chips. Adding a 13th means making room on the board i
 
 ## Chat
 
-The "ask about me" button in the bottom-right corner opens a chat. On Vercel it calls `/api/chat`, which sends the question plus `api/profile.md` to Claude Haiku through Vercel AI Gateway, authenticated with the project's OIDC token (no API key to manage). If that call fails, for example when the gateway's free monthly credit runs out, the page answers from its own data instead, so the chat never breaks. Previews outside Vercel use those built-in answers too.
+The "ask about me" button in the bottom-right corner opens a chat. On Vercel it calls `/api/chat`, which sends the question plus `api/profile.md` to an AI model. If no model answers, the page replies from its own data instead, so the chat never breaks.
 
-- Change the model with a `CHAT_MODEL` environment variable on the Vercel project.
-- Usage and spend are under AI Gateway in the Vercel dashboard; set a budget there to cap spend.
-- The chat only knows what is in `api/profile.md`, so keep it in step with the arrays in `site/index.html`.
+`api/chat.js` tries these in order and uses the first one whose key is set (Vercel project, Settings, Environment Variables, then redeploy):
+
+| Variable | Provider | Cost |
+| --- | --- | --- |
+| `GROQ_API_KEY` | Groq, key from https://console.groq.com/keys | Free tier, no card; requests stop at the limit |
+| `GEMINI_API_KEY` | Google Gemini, key from https://aistudio.google.com/apikey | Free tier, no card |
+| `OPENROUTER_API_KEY` | OpenRouter free models, key from https://openrouter.ai/keys | Free, about 50 requests a day |
+| (none) | Vercel AI Gateway via the project's OIDC token | Needs a card on the Vercel account |
+
+Each provider's model is picked from its live model list, so a retired model doesn't break the chat. To pin one, set `GROQ_MODEL`, `GEMINI_MODEL`, `OPENROUTER_MODEL` or `GATEWAY_MODEL`. One visitor can ask about 25 questions per 10 minutes.
+
+The chat only knows what is in `api/profile.md`, so keep it in step with the arrays in `site/index.html`.
 
 ## Preview locally
 
