@@ -377,6 +377,136 @@ if(R.classList.contains('pro'))build();
 sync();
 }
 </script>
+<style>
+/* Chat: a typed conversation in the corner, same voice as the page. */
+.chat-open{position:fixed;z-index:30;right:22px;bottom:16px;display:flex;align-items:center;gap:9px;background:none;border:0;padding:10px 0;font:400 14px var(--tw);color:#a9a7a1;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s,color .2s}
+.chat-open i{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px #d8ab5288}
+.chat-open:hover{color:#fff}
+body.navon .chat-open,html.pro .chat-open{opacity:1;pointer-events:auto}
+.chat-open[hidden]{display:none}
+.chat{position:fixed;z-index:31;right:18px;bottom:14px;width:min(390px,calc(100vw - 28px));height:min(540px,calc(100svh - 90px));display:flex;flex-direction:column;background:rgba(6,6,6,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #262624;border-radius:3px;box-shadow:0 20px 60px #000c;color:var(--ink);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+.chat.on{opacity:1;transform:none;pointer-events:auto}
+.chat-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 18px 12px;border-bottom:1px solid #1d1d1b;font:700 14px var(--tw)}
+.chat-h small{display:block;font:400 12.5px var(--tw);color:var(--dim);margin-top:2px}
+.chat-x{background:none;border:0;padding:4px 0 4px 10px;font:400 13.5px var(--tw);color:var(--soft);cursor:pointer}
+.chat-x:hover{color:#fff}
+.chat-log{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px 8px;font-size:15px;line-height:1.6}
+.chat-log p{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-log .me{font:400 14px/1.55 var(--tw);color:var(--soft)}
+.chat-log .me::before{content:"> ";color:var(--gold)}
+.chat-log .bot{color:#dddbd5}
+.chat-log a{color:inherit;text-decoration-color:#d8ab5288;text-underline-offset:3px}
+.chat-log .wait::after{content:"...";display:inline-block;animation:blink 1.05s steps(1) infinite;color:var(--gold)}
+.chat-sug{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:-4px 0 12px}
+.chat-sug button{background:none;border:0;padding:5px 0;text-align:left;font:400 13.5px var(--tw);color:#bdbbb4;cursor:pointer;text-decoration:underline;text-decoration-color:#4a4945;text-underline-offset:4px}
+.chat-sug button:hover{color:#fff;text-decoration-color:var(--gold)}
+.chat-f{display:flex;align-items:center;gap:12px;margin:6px 18px 14px;border-bottom:1px solid #3a3936}
+.chat-f:focus-within{border-bottom-color:var(--gold)}
+.chat-f input{flex:1;min-width:0;background:none;border:0;outline:0;padding:10px 0;font:400 15px Geist,system-ui,sans-serif;color:var(--ink)}
+.chat-f input::placeholder{color:#5d5b57}
+.chat-f button{background:none;border:0;padding:8px 0;font:700 13.5px var(--tw);color:var(--gold);cursor:pointer}
+.chat-f button:disabled{color:#4a4945;cursor:default}
+.chat-note{margin:0 18px 12px;font:400 11.5px var(--tw);color:#55534f}
+html.pro .chat-open{color:#55565a}
+html.pro .chat-open:hover{color:#000}
+html.pro .chat{background:rgba(252,252,250,.96);border-color:#dedcd5;box-shadow:0 18px 50px #0002;color:#17181a}
+html.pro .chat-h{border-bottom-color:#e6e4de}
+html.pro .chat-log .bot{color:#2a2b2e}
+html.pro .chat-log .me{color:#6b6a66}
+html.pro .chat-log .me::before,html.pro .chat-log .wait::after,html.pro .chat-f button{color:#8a6418}
+html.pro .chat-sug button{color:#3d3e42;text-decoration-color:#c4c2ba}
+html.pro .chat-f{border-bottom-color:#cfcdc6}
+html.pro .chat-f input{color:#17181a}
+html.pro .chat-note,html.pro .chat-h small{color:#8b8a85}
+@media(max-width:600px){.chat{right:8px;bottom:8px;width:calc(100vw - 16px);height:min(72svh,560px)}.chat-open{right:16px;bottom:12px}}
+@media (prefers-reduced-motion:reduce){.chat{transition:none}}
+</style>
+<button class="chat-open" id="chatOpen" type="button" aria-haspopup="dialog" aria-controls="chat"><i aria-hidden="true"></i>ask about me</button>
+<section class="chat" id="chat" role="dialog" aria-label="Ask about Shravan" aria-hidden="true" inert>
+ <div class="chat-h"><div>Ask about Shravan<small>projects, experience, internships</small></div><button class="chat-x" id="chatX" type="button">close</button></div>
+ <div class="chat-log" id="chatLog" aria-live="polite"></div>
+ <form class="chat-f" id="chatF" autocomplete="off"><input id="chatIn" maxlength="500" placeholder="Type a question" aria-label="Your question"><button id="chatGo" type="submit">send</button></form>
+ <p class="chat-note">Answers come from this site. For anything else, email shpaladugula@ucsd.edu.</p>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id);
+const box=$('chat'),log=$('chatLog'),form=$('chatF'),input=$('chatIn'),go=$('chatGo'),openBtn=$('chatOpen');
+const P=window.__P||[],X=window.__X||[],A=window.__A||[],S=window.__S||[],GH=window.__GH||{};
+const EMAIL='shpaladugula@ucsd.edu';
+const host=location.hostname;
+const API=(/\.vercel\.app$/.test(host)||host==='localhost'||host==='127.0.0.1')?'/api/chat':null;
+const history=[];let busy=false,started=false;
+
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const linkify=s=>esc(s).replace(/(https?:\/\/[^\s)]+[^\s).,;:!?])/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/([\w.+-]+@[\w-]+\.[\w.]+[a-z])/gi,'<a href="mailto:$1">$1</a>');
+function add(cls,text){const p=document.createElement('p');p.className=cls;if(cls==='bot')p.innerHTML=linkify(text);else p.textContent=text;log.append(p);log.scrollTop=log.scrollHeight;return p}
+
+/* Built-in answers, used when the AI isn't reachable (or in a preview of the page). */
+const ALIAS={classpass:'chehra',chehra:'chehra',attendance:'chehra',conjr:'conjr',conjure:'conjr',wisp:'conjr',kiosk:'conjr',rosetta:'rosetta',translator:'rosetta',pillwatch:'pillwatch',pill:'pillwatch',dispenser:'pillwatch',litigatr:'litigatr',courtroom:'litigatr',dozewatch:'dozewatch',drowsy:'dozewatch',sleepy:'dozewatch',truck:'dozewatch',shakti:'shakti',strength:'shakti',argus:'argus',debate:'argus',gestar:'gestar',asl:'gestar',sar:'sar',drone:'sar',radar:'sar',bwsi:'sar','beaver works':'sar',wheelchair:'chair',powerchair:'chair',chair:'chair','central valley printing':'cvp','printing company':'cvp',storefront:'cvp'};
+const proj=id=>P.find(p=>p.id===id);
+function describe(p){return `${p.n} (${p.y}): ${p.s}. ${p.d}${p.w?` It won ${p.w}.`:''} Built with ${p.k.join(', ')}.${GH[p.id]?` Code: https://github.com/${GH[p.id]}`:''}`}
+function local(q){
+ const t=q.toLowerCase();
+ if(/\bmit\b/.test(t)){const p=proj('sar');if(p)return describe(p)}
+ for(const k of Object.keys(ALIAS).sort((a,b)=>b.length-a.length)){if(t.includes(k)){const p=proj(ALIAS[k]);if(p)return describe(p)}}
+ const has=(...w)=>w.some(x=>t.includes(x));
+ if(has('email','contact','reach','hire','talk','linkedin'))return `Email is the fastest way to reach him: ${EMAIL}. He's also on LinkedIn (https://linkedin.com/in/shravan-paladugula) and GitHub (https://github.com/ShravanPaladugula).`;
+ if(has('resume','résumé','cv'))return `His résumé is at https://shravanpaladugula.vercel.app/resume.pdf, and the Professional view (top right) has the same content as a page.`;
+ if(has('internship','looking','available','summer','open to','role'))return `He's looking for Summer 2027 internships in hardware, embedded and software engineering. Reach him at ${EMAIL}.`;
+ if(has('award','win','won','prize','hackathon','place'))return `Highlights: ${A.slice(0,8).map(a=>a[1]).join('; ')}.`;
+ {const x=X.find(x=>x.b.length&&x.o.toLowerCase().split(/[\s,()&.]+/).some(w=>w.length>3&&!['school','university','summer','institute','central','valley','diego','house','mountain','systems','physical','mobile','company'].includes(w)&&t.includes(w)));if(x)return `${x.r} at ${x.o} (${x.d}): ${x.b.join(' ')}`}
+ if(has('research','lab','mcsl'))return X[0]?`${X[0].r} at ${X[0].o} (${X[0].d}): ${X[0].b.join(' ')}`:'';
+ if(has('experience','work','job','intern','balanceai','balance'))return X.filter(x=>x.b.length).map(x=>`${x.r}, ${x.o} (${x.d})`).join('. ')+'.';
+ if(has('skill','language','stack','tool','know','program'))return S.map(s=>`${s[0]}: ${s[1].join(', ')}`).join('. ')+'.';
+ if(has('school','ucsd','education','gpa','major','study','college','class'))return `He studies Computer Engineering at UC San Diego (Jacobs School of Engineering), where he's a ServiceNow Scholar and an undergraduate researcher in the Mobile & Cyber-Physical Systems Lab. He graduated from Mountain House High School in 2026 with a 4.64 weighted GPA, ranked 6 of 615.`;
+ if(has('hardware','pcb','embedded','firmware','esp32','circuit','kicad'))return `Hardware projects: ${P.filter(p=>p.t.includes('hw')).map(p=>`${p.n} (${p.s})`).join(', ')}. Ask about any of them for details.`;
+ if(has('project','built','build','made'))return `Projects: ${P.map(p=>p.n).join(', ')}. Ask about any of them.`;
+ if(/\b(hi|hello|hey|who is|who's)\b/.test(t))return `Shravan Paladugula is a Computer Engineering student at UC San Diego who builds across the stack, from PCBs and firmware to edge AI and apps. Ask about his projects, experience or awards.`;
+ return `I can answer questions about Shravan's projects, experience, awards and skills. For anything else, email him at ${EMAIL}.`;
+}
+
+async function answer(q){
+ if(API){
+  try{
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history.slice(-12)}),signal:ctrl.signal});
+   clearTimeout(timer);
+   if(r.ok){const d=await r.json();if(d.reply)return d.reply}
+  }catch(e){}
+ }
+ return local(q);
+}
+
+async function send(q){
+ q=q.trim();if(!q||busy)return;
+ busy=true;go.disabled=true;input.value='';
+ const sug=log.querySelector('.chat-sug');if(sug)sug.remove();
+ add('me',q);history.push({role:'user',content:q});
+ const wait=add('bot wait','');
+ const a=await answer(q);
+ wait.className='bot';wait.innerHTML=linkify(a);log.scrollTop=log.scrollHeight;
+ history.push({role:'assistant',content:a});
+ busy=false;go.disabled=false;input.focus();
+}
+
+function start(){
+ started=true;
+ add('bot',"Hi, I can answer questions about Shravan's projects, experience and what he's looking for.");
+ const s=document.createElement('div');s.className='chat-sug';
+ ['What hardware has he built?','What has he won?','Is he looking for internships?'].forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>send(q);s.append(b)});
+ log.append(s);
+}
+function open(){if(!started)start();box.classList.add('on');box.removeAttribute('inert');box.setAttribute('aria-hidden','false');openBtn.hidden=true;setTimeout(()=>input.focus(),60)}
+function close(){box.classList.remove('on');box.setAttribute('inert','');box.setAttribute('aria-hidden','true');openBtn.hidden=false;openBtn.focus()}
+openBtn.addEventListener('click',open);
+$('chatX').addEventListener('click',close);
+box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}});
+form.addEventListener('submit',e=>{e.preventDefault();send(input.value)});
+['wheel','touchmove'].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));
+window.__chat={open,close,send,local};
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -628,7 +758,7 @@ let hov=null,ready=false,live=false,ri=1,last={x:99,z:99,t:0};const par={x:0,y:0
 const addRip=(x,z,amp)=>{rip[ri].set(x,z,UL.uTime.value,amp);ri=ri%(NR-1)+1};
 const pick=()=>{ray.setFromCamera(mp,cam);const h=ray.intersectObjects(bodies);return h[0]?chips.find(q=>q.body===h[0].object):null};
 const setMP=e=>{mp.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1)};
-const onUI=e=>e.target&&e.target.closest&&e.target.closest('a,button,label,input');
+const onUI=e=>e.target&&e.target.closest&&e.target.closest('a,button,label,input,textarea,.chat');
 addEventListener('pointermove',e=>{setMP(e);
  if(e.pointerType==='mouse'){tpar.x=mp.x*.14;tpar.y=-mp.y*.05}
  if(!live)return;
